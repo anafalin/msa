@@ -1,0 +1,12 @@
+replicaCount: 3
+image:
+  name: booking-service
+  tag: latest
+  pullPolicy: Never
+enableFeatureX: false
+env:
+  - name: APP_ENV
+    value: production
+resources:
+  requests: { cpu: 250m, memory: 128Mi }
+  limits:   { cpu: 1000m, memory: 256Mi }

@@ -2,22 +2,54 @@ stages:
   - build
   - test
   - deploy
+  - tag
 
 variables:
-  IMAGE_TAG: latest
   IMAGE_NAME: booking-service
+  IMAGE_TAG: latest
 
 build:
   stage: build
   script:
-
+    - docker build -t $IMAGE_NAME:$IMAGE_TAG ./booking-service
+  tags: [local]
 
 test:
   stage: test
+  needs: [build]
   script:
-
+    - docker rm -f test-booking 2>/dev/null || true
+    - docker run -d --name test-booking -p 18080:8080 $IMAGE_NAME:$IMAGE_TAG
+    - sleep 2
+    - |
+      for i in $(seq 1 15); do
+        R=$(curl -s http://localhost:18080/ping || true)
+        if [ "$R" = "pong" ]; then echo "OK: $R"; break; fi
+        sleep 1
+      done
+    - test "$(curl -s http://localhost:18080/ping)" = "pong"
+    - docker rm -f test-booking
+  tags: [local]
 
 deploy:
   stage: deploy
+  needs: [build]
   script:
- 
+    - |
+      minikube image load $IMAGE_NAME:$IMAGE_TAG
+      helm upgrade --install booking-service ./helm/booking-service \
+        -f ./helm/booking-service/values-staging.yaml \
+        --wait --timeout 120s
+      kubectl rollout status deployment/booking-service --timeout=120s
+  tags: [local]
+
+tag:
+  stage: tag
+  needs: [deploy]
+  script:
+    - TAG="build-$(date +%Y%m%d-%H%M%S)"
+    - git config user.email "ci@local"
+    - git config user.name "ci-local"
+    - git tag -a "$TAG" -m "CI build $TAG"
+    - echo "Created tag $TAG"
+  tags: [local]
