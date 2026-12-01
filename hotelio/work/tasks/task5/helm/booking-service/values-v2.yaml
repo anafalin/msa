@@ -1,0 +1,13 @@
+replicaCount: 1
+version: v2
+image:
+  name: booking-service
+  tag: latest
+  pullPolicy: Never
+enableFeatureX: false   # v2 включает фичу только через заголовок
+env:
+  - name: APP_ENV
+    value: staging
+resources:
+  requests: { cpu: 100m, memory: 64Mi }
+  limits:   { cpu: 300m, memory: 128Mi }
